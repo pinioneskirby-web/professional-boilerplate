@@ -11,19 +11,20 @@ const envSchema = Joi.object({
 
     PORT: Joi.number().default(3000),
 
+    // Database Configuration
     DB_HOST: Joi.string().required(),
     DB_PORT: Joi.number().default(3306),
     DB_USERNAME: Joi.string().required(),
     DB_PASSWORD: Joi.string().required(),
     DB_DATABASE: Joi.string().required(),
-
-    FRONTEND_URL: Joi.string()
-        .uri()
-        .default('http://localhost:4200'),
+    DB_SSL: Joi.boolean().default(false),
 
     // JWT Configuration
     JWT_SECRET: Joi.string().min(32).required(),
     JWT_EXPIRES_IN: Joi.string().default('24h'),
+
+    // Frontend URL
+    FRONTEND_URL: Joi.string().uri().required(),
 
     // Email Configuration
     SMTP_HOST: Joi.string().required(),
@@ -54,17 +55,16 @@ export const config = {
         username: env.DB_USERNAME,
         password: env.DB_PASSWORD,
         database: env.DB_DATABASE,
+        ssl: env.DB_SSL,
     },
 
     frontendUrl: env.FRONTEND_URL,
 
-    // JWT Configuration
     jwt: {
         secret: env.JWT_SECRET,
         expiresIn: env.JWT_EXPIRES_IN,
     },
 
-    // Email Configuration
     email: {
         host: env.SMTP_HOST,
         port: env.SMTP_PORT,

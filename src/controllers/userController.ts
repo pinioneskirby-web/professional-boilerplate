@@ -65,6 +65,20 @@ export class UserController {
         sendSuccess(res, user, 'User updated successfully');
     }
 
+    static async changeRole(req: Request, res: Response) {
+        const id = Number(req.params.id);
+        const { role } = req.body;
+
+        const user = await UserService.changeRole(id, role);
+
+        logger.info('User role updated', {
+            userId: id,
+            role
+        });
+
+        sendSuccess(res, user, 'User role updated successfully');
+    }
+
     static async delete(req: Request, res: Response) {
         const id = Number(req.params.id);
         await UserService.delete(id);

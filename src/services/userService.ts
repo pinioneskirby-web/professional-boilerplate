@@ -2,8 +2,8 @@
 import { AppDataSource } from '../config/data-source';
 import { User } from '../entities/User';
 import { NotFoundError, ConflictError } from '../utils/errors';
-import bcrypt from 'bcrypt';
 import { createLogger } from '../utils/logger';
+import bcrypt from 'bcrypt';
 
 const logger = createLogger('UserService');
 const userRepository = AppDataSource.getRepository(User);
@@ -25,6 +25,7 @@ export class UserService {
                 id: true,
                 name: true,
                 email: true,
+                role: true,
                 isActive: true,
                 age: true,
                 createdAt: true,
@@ -43,6 +44,7 @@ export class UserService {
                 id: true,
                 name: true,
                 email: true,
+                role: true,
                 isActive: true,
                 age: true,
                 createdAt: true,
@@ -74,11 +76,23 @@ export class UserService {
         const hashedPassword = await bcrypt.hash(data.password, 10);
 
         const user = userRepository.create({
-            ...data,
+            name: data.name,
+            email: data.email,
             password: hashedPassword,
+            age: data.age,
+            role: 'user',
+            isVerified: true,
+            verificationToken: null,
+            verificationTokenExpiry: null,
         });
 
         const savedUser = await userRepository.save(user);
+
+        logger.info('User created and automatically verified', {
+            userId: savedUser.id,
+            email: savedUser.email,
+        });
+
         delete (savedUser as any).password;
 
         return savedUser;
@@ -101,9 +115,30 @@ export class UserService {
             }
         }
 
-        Object.assign(user, data);
+        const { role, password, ...safeData } = data;
 
-        return userRepository.save(user);
+        Object.assign(user, safeData);
+        await userRepository.save(user);
+
+        return this.findById(id);
+    }
+
+    static async changeRole(
+        id: number,
+        role: 'admin' | 'user'
+    ): Promise<User> {
+        const user = await userRepository.findOne({
+            where: { id }
+        });
+
+        if (!user) {
+            throw new NotFoundError('User', id);
+        }
+
+        user.role = role;
+        await userRepository.save(user);
+
+        return this.findById(id);
     }
 
     static async delete(id: number): Promise<void> {

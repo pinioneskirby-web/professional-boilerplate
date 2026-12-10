@@ -18,6 +18,7 @@ interface LoginInput {
 interface TokenPayload {
     userId: number;
     email: string;
+    role: 'admin' | 'user';
 }
 
 interface AuthResponse {
@@ -26,17 +27,14 @@ interface AuthResponse {
         id: number;
         email: string;
         name: string;
+        role: 'admin' | 'user';
     };
 }
 
 export class AuthService {
-    /**
-     * Login user and generate JWT token
-     */
     static async login(input: LoginInput): Promise<AuthResponse> {
         const { email, password } = input;
 
-        // 1. Find user by email
         const user = await userRepository.findOne({
             where: { email },
             select: {
@@ -46,6 +44,7 @@ export class AuthService {
                 password: true,
                 isActive: true,
                 isVerified: true,
+                role: true,
             },
         });
 
@@ -54,21 +53,11 @@ export class AuthService {
             throw new UnauthorizedError('Invalid email or password');
         }
 
-        // Check if email is verified
-        if (!user.isVerified) {
-            logger.warn('Login attempt for unverified account', { email });
-            throw new UnauthorizedError(
-                'Please verify your email address before logging in. Check your inbox for the verification link.'
-            );
-        }
-
-        // 2. Check if user is active
         if (!user.isActive) {
             logger.warn('Login attempt for inactive account', { email });
             throw new UnauthorizedError('Account is deactivated');
         }
 
-        // 3. Compare passwords
         const isPasswordValid = await bcrypt.compare(
             password,
             user.password
@@ -79,10 +68,19 @@ export class AuthService {
             throw new UnauthorizedError('Invalid email or password');
         }
 
-        // 4. Generate JWT token
+        // Automatically mark account as verified
+        if (!user.isVerified) {
+            await userRepository.update(user.id, {
+                isVerified: true,
+                verificationToken: null,
+                verificationTokenExpiry: null,
+            });
+        }
+
         const tokenPayload: TokenPayload = {
             userId: user.id,
             email: user.email,
+            role: user.role,
         };
 
         const token = jwt.sign(tokenPayload, config.jwt.secret, {
@@ -92,30 +90,26 @@ export class AuthService {
         logger.info('User logged in successfully', {
             userId: user.id,
             email,
+            role: user.role,
         });
 
-        // 5. Return token and user data
         return {
             token,
             user: {
                 id: user.id,
                 email: user.email,
                 name: user.name,
+                role: user.role,
             },
         };
     }
 
-    /**
-     * Verify JWT token
-     */
     static async verifyToken(token: string): Promise<TokenPayload> {
         try {
-            const decoded = jwt.verify(
+            return jwt.verify(
                 token,
                 config.jwt.secret
             ) as TokenPayload;
-
-            return decoded;
         } catch (error) {
             if (error instanceof jwt.TokenExpiredError) {
                 throw new UnauthorizedError('Token has expired');
@@ -129,9 +123,6 @@ export class AuthService {
         }
     }
 
-    /**
-     * Get user from token
-     */
     static async getUserFromToken(token: string): Promise<User> {
         const decoded = await this.verifyToken(token);
 
@@ -143,6 +134,7 @@ export class AuthService {
                 name: true,
                 isActive: true,
                 createdAt: true,
+                role: true,
             },
         });
 

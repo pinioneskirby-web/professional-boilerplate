@@ -1,6 +1,7 @@
 
 import 'reflect-metadata';
 import express from 'express';
+import compression from 'compression';
 import { config } from './config/env';
 import { AppDataSource } from './config/data-source';
 import { logger } from './utils/logger';
@@ -14,12 +15,14 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { userRoutes } from './routes/userRoutes';
 import { healthRoutes } from './routes/healthRoutes';
 import { authRoutes } from './routes/authRoutes';
+import { taskRoutes } from './routes/taskRoutes';
 
 const app = express();
 
 app.set('trust proxy', 1);
 app.use(helmetMiddleware);
 app.use(corsMiddleware);
+app.use(compression());
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use('/api/', apiLimiter);
@@ -28,6 +31,7 @@ app.use(requestLogger);
 app.use('/health', healthRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/tasks', taskRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

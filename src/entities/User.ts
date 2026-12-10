@@ -28,6 +28,10 @@ export class User {
     @Column({ default: true })
     isActive!: boolean;
 
+    // USER ROLE
+    @Column({ type: 'varchar', length: 20, default: 'user' })
+    role!: 'admin' | 'user';
+
     // EMAIL VERIFICATION FIELDS
     @Column({ default: false })
     isVerified!: boolean;
